@@ -8,8 +8,13 @@
   </head>
   <body>
     <header>
+      <div class="header-actions">
+        <button id="admin-login-btn" class="admin-toggle" type="button" aria-label="Teacher login">👤 Teacher Login</button>
+        <button id="admin-logout-btn" class="admin-toggle hidden" type="button">Logout</button>
+      </div>
       <h1>Mergington High School</h1>
       <h2>Extracurricular Activities</h2>
+      <p id="admin-status" class="admin-status">Teacher login required to manage signups.</p>
     </header>
 
     <main>
@@ -22,8 +27,9 @@
       </section>
 
       <section id="signup-container">
-        <h3>Sign Up for an Activity</h3>
-        <form id="signup-form">
+        <h3>Teacher-managed Signups</h3>
+        <p id="admin-note" class="info-box">Log in as a teacher to register or remove students from activities.</p>
+        <form id="signup-form" class="admin-disabled">
           <div class="form-group">
             <label for="email">Student Email:</label>
             <input type="email" id="email" required placeholder="your-email@mergington.edu" />
@@ -39,6 +45,28 @@
         </form>
         <div id="message" class="hidden"></div>
       </section>
+
+      <div id="admin-modal" class="modal hidden" aria-hidden="true">
+        <div class="modal-card">
+          <h3>Teacher Login</h3>
+          <p>Use your school teacher account to manage activity participants.</p>
+          <form id="admin-login-form" class="modal-form">
+            <div class="form-group">
+              <label for="admin-username">Teacher Email:</label>
+              <input id="admin-username" type="email" required placeholder="teacher@mergington.edu" />
+            </div>
+            <div class="form-group">
+              <label for="admin-password">Password:</label>
+              <input id="admin-password" type="password" required />
+            </div>
+            <div class="modal-actions">
+              <button type="submit">Log In</button>
+              <button type="button" id="admin-cancel-btn" class="secondary-btn">Cancel</button>
+            </div>
+          </form>
+          <div id="admin-modal-message" class="hidden"></div>
+        </div>
+      </div>
     </main>
 
     <footer>

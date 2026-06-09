@@ -5,10 +5,12 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
+import json
 import os
+import secrets
 from pathlib import Path
 
 app = FastAPI(title="Mergington High School API",
@@ -18,6 +20,31 @@ app = FastAPI(title="Mergington High School API",
 current_dir = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=os.path.join(Path(__file__).parent,
           "static")), name="static")
+
+ADMIN_CREDENTIALS_FILE = current_dir / "admin_credentials.json"
+admin_sessions = {}
+
+
+def load_admin_credentials():
+    with open(ADMIN_CREDENTIALS_FILE, "r", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def authenticate_admin(request: Request):
+    authorization = request.headers.get("authorization", "")
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Teacher login required")
+
+    token = authorization.split(" ", 1)[1].strip()
+    username = admin_sessions.get(token)
+    if not username:
+        raise HTTPException(status_code=401, detail="Invalid or expired teacher session")
+
+    credentials = load_admin_credentials()
+    if username not in credentials.get("teachers", {}):
+        raise HTTPException(status_code=401, detail="Teacher account is not authorized")
+
+    return username
 
 # In-memory activity database
 activities = {
@@ -88,9 +115,25 @@ def get_activities():
     return activities
 
 
+@app.post("/admin/login")
+def login_admin(username: str = Body(...), password: str = Body(...)):
+    """Authenticate a teacher and create an admin session token."""
+    credentials = load_admin_credentials()
+    stored_password = credentials.get("teachers", {}).get(username)
+
+    if stored_password != password:
+        raise HTTPException(status_code=401, detail="Invalid teacher credentials")
+
+    token = secrets.token_urlsafe(24)
+    admin_sessions[token] = username
+    return {"message": "Admin login successful", "username": username, "token": token, "is_admin": True}
+
+
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
-    """Sign up a student for an activity"""
+def signup_for_activity(activity_name: str, email: str, request: Request):
+    """Sign up a student for an activity."""
+    authenticate_admin(request)
+
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
@@ -111,8 +154,10 @@ def signup_for_activity(activity_name: str, email: str):
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
-    """Unregister a student from an activity"""
+def unregister_from_activity(activity_name: str, email: str, request: Request):
+    """Unregister a student from an activity."""
+    authenticate_admin(request)
+
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
